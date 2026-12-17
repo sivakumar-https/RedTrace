@@ -1,0 +1,23 @@
+{
+  "name": "redtrace-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Desktop packaging wrapper for RedTrace (.deb and .exe)",
+  "main": "main.cjs",
+  "scripts": {
+    "prepare:assets": "node -e \"const fs=require('fs'); fs.rmSync('dist',{recursive:true,force:true}); fs.cpSync('../dist','dist',{recursive:true}); fs.copyFileSync('../public/pwa-512x512.png','icon.png');\" && npx esbuild ../server.ts --bundle --platform=node --format=esm --packages=external --outfile=app-server.mjs",
+    "dist:deb": "npm run prepare:assets && electron-builder --config electron-builder.json --linux deb",
+    "dist:win": "npm run prepare:assets && electron-builder --config electron-builder.json --win",
+    "start": "npm run prepare:assets && electron ."
+  },
+  "dependencies": {
+    "@google/genai": "^2.4.0",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.25.0"
+  }
+}

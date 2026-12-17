@@ -1,0 +1,378 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Operator profile and aggregated Red Team training telemetry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Operator display name.",
+          "maxLength": 100
+        },
+        "activePhaseId": {
+          "type": "string",
+          "description": "Current active MITRE ATT&CK roadmap phase.",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "currentStreak": {
+          "type": "integer",
+          "description": "Consecutive daily study streak in days."
+        },
+        "longestStreak": {
+          "type": "integer",
+          "description": "Highest achieved daily study streak."
+        },
+        "lastStudyDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD date of the most recent logged study session.",
+          "maxLength": 10,
+          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"
+        },
+        "totalMinutes": {
+          "type": "integer",
+          "description": "Cumulative logged lab and study minutes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "activePhaseId",
+        "currentStreak",
+        "longestStreak",
+        "lastStudyDate",
+        "totalMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TopicProgress": {
+      "title": "TopicProgress",
+      "description": "Per-topic mastery status, lab checklist progress, and operator notes.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "phaseId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["not_started", "in_progress", "mastered"]
+        },
+        "completedLabs": {
+          "type": "array",
+          "description": "Bounded list of completed lab identifiers."
+        },
+        "confidence": {
+          "type": "integer",
+          "description": "Self-assessed confidence level from 1 to 5."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "topicId",
+        "phaseId",
+        "status",
+        "completedLabs",
+        "confidence",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyLog": {
+      "title": "StudyLog",
+      "description": "Daily Red Team study or lab execution entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "minutes": {
+          "type": "integer"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["theory", "lab", "ctf", "tooling"]
+        },
+        "phaseId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "minutes",
+        "category",
+        "phaseId",
+        "topicTitle",
+        "summary",
+        "createdAt"
+      ]
+    },
+    "DailyLeadSet": {
+      "title": "DailyLeadSet",
+      "description": "Gemini-generated daily study leads tied to roadmap gaps.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "focusGap": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "leads": {
+          "type": "array",
+          "description": "Bounded list of up to 5 daily study leads."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "focusGap",
+        "leads",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyAnalysis": {
+      "title": "StudyAnalysis",
+      "description": "Analyzed study material or writeup with MITRE mapping and interactive quiz.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["text", "url"]
+        },
+        "sourceRef": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "attackChainSummary": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "mitreTechniques": {
+          "type": "array",
+          "description": "Bounded list of up to 12 MITRE technique strings."
+        },
+        "cliBreakdown": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "opsecNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "quiz": {
+          "type": "array",
+          "description": "Bounded list of up to 6 quiz items."
+        },
+        "quizScore": {
+          "type": "integer"
+        },
+        "quizCompleted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "sourceType",
+        "sourceRef",
+        "attackChainSummary",
+        "mitreTechniques",
+        "cliBreakdown",
+        "opsecNotes",
+        "quiz",
+        "quizScore",
+        "quizCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedSnippet": {
+      "title": "SavedSnippet",
+      "description": "Operator-saved Debian Red Team command or adapted payload note.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tool": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "phaseId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "command": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "tool",
+        "phaseId",
+        "title",
+        "command",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Operator profile and aggregated streak/study hour metrics."
+    },
+    "/users/{userId}/topicProgress/{topicId}": {
+      "schema": {
+        "$ref": "#/entities/TopicProgress"
+      },
+      "description": "Mastery status and lab checklists for individual Red Team roadmap topics."
+    },
+    "/users/{userId}/studyLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/StudyLog"
+      },
+      "description": "Chronological daily study and lab hour logs."
+    },
+    "/users/{userId}/dailyLeads/{dateKey}": {
+      "schema": {
+        "$ref": "#/entities/DailyLeadSet"
+      },
+      "description": "AI-generated daily study leads keyed by YYYY-MM-DD."
+    },
+    "/users/{userId}/studyAnalyses/{analysisId}": {
+      "schema": {
+        "$ref": "#/entities/StudyAnalysis"
+      },
+      "description": "Analyzed technical writeups, notes, and interactive quiz records."
+    },
+    "/users/{userId}/savedSnippets/{snippetId}": {
+      "schema": {
+        "$ref": "#/entities/SavedSnippet"
+      },
+      "description": "User-saved Debian Red Team commands and custom AI adaptations."
+    }
+  }
+}

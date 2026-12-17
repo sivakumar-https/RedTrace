@@ -1,0 +1,6 @@
+{
+  "name": "RedTrace",
+  "description": "Zero-to-mastery Red Team training command center with MITRE ATT&CK roadmap, daily progress tracking, and Gemini AI study leads and writeup analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

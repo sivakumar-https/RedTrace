@@ -1,0 +1,318 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalDateKey(val) {
+      return val is string && val.size() <= 10 && (val == '' || val.matches('^\\d{4}-\\d{2}-\\d{2}$'));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'displayName', 'activePhaseId', 'currentStreak',
+          'longestStreak', 'lastStudyDate', 'totalMinutes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'displayName', 'activePhaseId', 'currentStreak',
+          'longestStreak', 'lastStudyDate', 'totalMinutes', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && isValidId(data.userId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.activePhaseId is string && isValidId(data.activePhaseId) && data.activePhaseId.size() <= 64
+        && data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 10000
+        && data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 10000
+        && isValidOptionalDateKey(data.lastStudyDate)
+        && data.totalMinutes is int && data.totalMinutes >= 0 && data.totalMinutes <= 10000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTopicProgress(data, userId, topicId) {
+      return data.keys().hasAll([
+          'userId', 'topicId', 'phaseId', 'status', 'completedLabs',
+          'confidence', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'topicId', 'phaseId', 'status', 'completedLabs',
+          'confidence', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId && isValidId(data.userId)
+        && data.topicId == topicId && isValidId(data.topicId) && data.topicId.size() <= 64
+        && data.phaseId is string && isValidId(data.phaseId) && data.phaseId.size() <= 64
+        && data.status in ['not_started', 'in_progress', 'mastered']
+        && data.completedLabs is list && data.completedLabs.size() <= 30
+        && (data.completedLabs.size() == 0 || (data.completedLabs[0] is string && data.completedLabs[0].size() <= 80))
+        && data.confidence is int && data.confidence >= 1 && data.confidence <= 5
+        && data.notes is string && data.notes.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyLog(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'dateKey', 'minutes', 'category', 'phaseId',
+          'topicTitle', 'summary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'dateKey', 'minutes', 'category', 'phaseId',
+          'topicTitle', 'summary', 'createdAt'
+        ])
+        && data.userId == userId && isValidId(data.userId)
+        && isValidDateKey(data.dateKey)
+        && data.minutes is int && data.minutes >= 1 && data.minutes <= 720
+        && data.category in ['theory', 'lab', 'ctf', 'tooling']
+        && data.phaseId is string && isValidId(data.phaseId) && data.phaseId.size() <= 64
+        && data.topicTitle is string && data.topicTitle.size() >= 1 && data.topicTitle.size() <= 160
+        && data.summary is string && data.summary.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDailyLeadSet(data, userId, dateKey) {
+      return data.keys().hasAll([
+          'userId', 'dateKey', 'focusGap', 'leads', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'dateKey', 'focusGap', 'leads', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId && isValidId(data.userId)
+        && data.dateKey == dateKey && isValidDateKey(data.dateKey)
+        && data.focusGap is string && data.focusGap.size() >= 1 && data.focusGap.size() <= 500
+        && data.leads is list && data.leads.size() >= 1 && data.leads.size() <= 5
+        && data.leads[0] is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyAnalysis(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'title', 'sourceType', 'sourceRef', 'attackChainSummary',
+          'mitreTechniques', 'cliBreakdown', 'opsecNotes', 'quiz',
+          'quizScore', 'quizCompleted', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'sourceType', 'sourceRef', 'attackChainSummary',
+          'mitreTechniques', 'cliBreakdown', 'opsecNotes', 'quiz',
+          'quizScore', 'quizCompleted', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.sourceType in ['text', 'url']
+        && data.sourceRef is string && data.sourceRef.size() <= 500
+        && data.attackChainSummary is string && data.attackChainSummary.size() >= 1 && data.attackChainSummary.size() <= 3000
+        && data.mitreTechniques is list && data.mitreTechniques.size() <= 12
+        && (data.mitreTechniques.size() == 0 || (data.mitreTechniques[0] is string && data.mitreTechniques[0].size() <= 120))
+        && data.cliBreakdown is string && data.cliBreakdown.size() <= 3000
+        && data.opsecNotes is string && data.opsecNotes.size() <= 2000
+        && data.quiz is list && data.quiz.size() >= 1 && data.quiz.size() <= 6 && data.quiz[0] is map
+        && data.quizScore is int && data.quizScore >= 0 && data.quizScore <= 100
+        && data.quizCompleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedSnippet(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'tool', 'phaseId', 'title', 'command', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'tool', 'phaseId', 'title', 'command', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId && isValidId(data.userId)
+        && data.tool is string && data.tool.size() >= 1 && data.tool.size() <= 80
+        && data.phaseId is string && isValidId(data.phaseId) && data.phaseId.size() <= 64
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.command is string && data.command.size() >= 1 && data.command.size() <= 2000
+        && data.notes is string && data.notes.size() <= 1500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['activePhaseId', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'currentStreak', 'longestStreak', 'lastStudyDate', 'totalMinutes', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+
+      match /topicProgress/{topicId} {
+        allow get: if isValidId(userId) && isValidId(topicId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(topicId)
+          && isOwner(userId)
+          && isValidTopicProgress(incoming(), userId, topicId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(topicId)
+          && isOwner(userId)
+          && isValidTopicProgress(incoming(), userId, topicId)
+          && incoming().userId == existing().userId
+          && incoming().topicId == existing().topicId
+          && incoming().phaseId == existing().phaseId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['completedLabs', 'status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['confidence', 'notes', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedLabs', 'confidence', 'notes', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(topicId) && isVerifiedUser() && isOwner(userId);
+      }
+
+      match /studyLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isValidStudyLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(logId) && isVerifiedUser() && isOwner(userId);
+      }
+
+      match /dailyLeads/{dateKey} {
+        allow get: if isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isOwner(userId)
+          && isValidDailyLeadSet(incoming(), userId, dateKey)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isOwner(userId)
+          && isValidDailyLeadSet(incoming(), userId, dateKey)
+          && incoming().userId == existing().userId
+          && incoming().dateKey == existing().dateKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['leads', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['focusGap', 'leads', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidDateKey(dateKey) && isVerifiedUser() && isOwner(userId);
+      }
+
+      match /studyAnalyses/{analysisId} {
+        allow get: if isValidId(userId) && isValidId(analysisId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isOwner(userId)
+          && isValidStudyAnalysis(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isOwner(userId)
+          && isValidStudyAnalysis(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && existing().quizCompleted == false
+          && incoming().quizCompleted == true
+          && incoming().diff(existing()).affectedKeys().hasOnly(['quiz', 'quizScore', 'quizCompleted', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(analysisId) && isVerifiedUser() && isOwner(userId);
+      }
+
+      match /savedSnippets/{snippetId} {
+        allow get: if isValidId(userId) && isValidId(snippetId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(snippetId)
+          && isOwner(userId)
+          && isValidSavedSnippet(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(snippetId)
+          && isOwner(userId)
+          && isValidSavedSnippet(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'command', 'notes', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(snippetId) && isVerifiedUser() && isOwner(userId);
+      }
+    }
+  }
+}
